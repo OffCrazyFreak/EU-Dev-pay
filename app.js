@@ -1118,6 +1118,7 @@ function showView() {
   methodView.hidden = !method;
 
   drawCharts();
+  window.visitCount?.view(method ? "method" : "charts");
 
   const anchor = !method && document.getElementById(location.hash.slice(1));
   const behavior = firstShow || prefersReducedMotion() ? "auto" : "smooth";

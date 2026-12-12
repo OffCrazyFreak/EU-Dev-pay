@@ -27,7 +27,7 @@ LEVELS = ("junior", "mid", "senior")
 
 ENGLISH_ONLY_LEVELS = ("common", "some", "rare")
 
-ASSETS = ("style.css", "data.js", "app.js", "favicon.svg", "favicon-32.png", "apple-touch-icon.png")
+ASSETS = ("style.css", "data.js", "visit-count.js", "app.js", "favicon.svg", "favicon-32.png", "apple-touch-icon.png")
 
 def base_salary(city: dict, includes_bonus: bool) -> dict:
     if not includes_bonus:
