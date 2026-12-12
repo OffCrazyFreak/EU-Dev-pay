@@ -22,7 +22,15 @@ The live site counts visits with PostHog (EU Cloud, project id 396518) in cookie
 
 Counted: page views (one per view, the charts or `#method`), clicks, heatmaps, dead clicks, page leaves and web vitals (page speed). Every event carries `view` (`charts` or `method`); break down by it to compare the two, because the path is the same for both. Query strings and hashes other than `#method` are cut from addresses, referrers keep only the site, and `utm_` campaign tags are kept. Session replay, surveys, console logs and error capture are off.
 
-The project token and the pinned SDK version with its checksum are at the top of `visit-count.js`. To update posthog-js, change the version in the address and take the matching `array.js` checksum from `https://eu-assets.i.posthog.com/static/<version>/integrity.json`.
+| Event | Sent when | Properties |
+| --- | --- | --- |
+| `city_opened` | a city's details are opened | `city`, `country`, `chart` |
+| `level_toggled` | junior, mid-level or senior is switched in the filter | `level`, `shown` |
+| `country_filter_changed` | the country filter changes | `action` (`toggle`, `all`, `none`), `countries_shown`, and `country`, `shown` for a toggle |
+| `target_changed` | the money-left target settles on a new value | `target` |
+| `chart_sorted` | a chart's order is changed | `chart`, `order` |
+
+The project token and the pinned SDK version with its checksum are at the top of `visit-count.js`. To add an event, list it in the comment there, call `track(name, props)` in `app.js`, add a row above and run the build. To update posthog-js, change the version in the address and take the matching `array.js` checksum from `https://eu-assets.i.posthog.com/static/<version>/integrity.json`.
 
 The PostHog project needs "Cookieless tracking" set to stateless, or it drops every event.
 

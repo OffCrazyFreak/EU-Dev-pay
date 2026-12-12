@@ -40,6 +40,8 @@ const euroFit = v => (isPhone() ? euroCompact(v) : euro(v));
 const rowGeometry = () => (isPhone()
   ? { track: 30, top: 6, height: 14, lowTop: 20 }
   : { track: 24, top: 4, height: 16, lowTop: null });
+// Optional chaining: an ad blocker may drop visit-count.js, and the page has to work without it.
+const track = (name, props) => window.visitCount?.track(name, props);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 // The axis ends just past the longest bar so the data uses the whole chart width.
 const fitMax = top => top * 1.02;
@@ -129,6 +131,7 @@ function cityRow(c, { style, cells, title, open }) {
   const details = document.createElement("details");
   details.className = "city";
   details.dataset.city = c.city;
+  details.dataset.country = c.country;
 
   details.innerHTML = `
     <summary class="row" style="${style}" title="${esc(title)}">${cityName(c)}${cells}</summary>
@@ -286,14 +289,30 @@ function moneyChart(root, onTargetCommit) {
     rowsFrame = requestAnimationFrame(drawRows);
   }
 
+  let reportedTarget = state.target;
+  let reportTimer = 0;
+
+  // A held arrow key commits on every repeat, so only the value the visitor settles on is counted.
+  function reportTarget() {
+    clearTimeout(reportTimer);
+
+    reportTimer = setTimeout(() => {
+      if (state.target === reportedTarget) return;
+      reportedTarget = state.target;
+      track("target_changed", { target: state.target });
+    }, 1000);
+  }
+
   function commitTarget() {
     saveState();
     onTargetCommit();
+    reportTarget();
   }
 
   function startDrag(event) {
     if (event.button !== 0) return;
     event.preventDefault();
+    clearTimeout(reportTimer);
     const rect = ticksEl.getBoundingClientRect();
     const move = e => setTarget((e.clientX - rect.left) / rect.width * MAX);
 
@@ -995,6 +1014,9 @@ function filterPanel(root, onChange) {
     onChange();
   }
 
+  const reportCountries = (action, details) =>
+    track("country_filter_changed", { action, countries_shown: state.countries.length, ...details });
+
   root.addEventListener("change", event => {
     const box = event.target;
 
@@ -1003,16 +1025,18 @@ function filterPanel(root, onChange) {
       // at least one level has to stay on, or every chart would be empty
       if (next.length) state.levels = next;
       apply();
+      if (next.length) track("level_toggled", { level: box.dataset.level, shown: box.checked });
     }
 
     if (box.dataset.country) {
       state.countries = COUNTRIES.filter(cc => cc === box.dataset.country ? box.checked : state.countries.includes(cc));
       apply();
+      reportCountries("toggle", { country: box.dataset.country, shown: box.checked });
     }
   });
 
-  root.querySelector("[data-all]").addEventListener("click", () => { state.countries = [...COUNTRIES]; apply(); });
-  root.querySelector("[data-none]").addEventListener("click", () => { state.countries = []; apply(); });
+  root.querySelector("[data-all]").addEventListener("click", () => { state.countries = [...COUNTRIES]; apply(); reportCountries("all"); });
+  root.querySelector("[data-none]").addEventListener("click", () => { state.countries = []; apply(); reportCountries("none"); });
 
   sync();
 }
@@ -1034,6 +1058,24 @@ function siteMenu(header) {
   document.addEventListener("keydown", event => { if (event.key === "Escape") setOpen(false); });
   document.addEventListener("click", event => { if (!header.contains(event.target)) setOpen(false); });
 }
+
+
+// ---------- counted actions ----------
+
+// Counted on the click, because redraws reopen rows on their own and that is not the visitor asking.
+document.addEventListener("click", event => {
+  const summary = event.target.closest("details.city > summary");
+  // A tap on a cost segment shows its tooltip and cancels the opening.
+  if (!summary || event.defaultPrevented || summary.parentElement.open) return;
+
+  const { city, country } = summary.parentElement.dataset;
+  track("city_opened", { city, country, chart: summary.closest(".chart-section").id });
+});
+
+document.addEventListener("change", event => {
+  if (!event.target.matches("[data-order]")) return;
+  track("chart_sorted", { chart: event.target.closest(".chart-section").id, order: event.target.value });
+});
 
 
 // ---------- start ----------
