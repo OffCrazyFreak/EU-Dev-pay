@@ -36,7 +36,7 @@ The PostHog project needs "Cookieless tracking" set to stateless, or it drops ev
 
 PostHog removes the visitor IP before it looks up a location in cookieless mode, so it can never add a country itself ([PostHog/posthog#48660](https://github.com/PostHog/posthog/issues/48660), GeoIP returns null for cookieless events). `visit-count.js` therefore asks the Cloudflare Worker in `worker/visitor-country.js` for the country before PostHog starts and adds it to each event. The Worker answers with a two-letter code (or `null`) and never returns or stores the IP address; Cloudflare's free plan allows 100,000 requests a day, and beyond that events simply carry no country. If the lookup fails or takes longer than 1 second, events are sent without a country. Time zone (`$timezone`) is a separate property and is not used as a country.
 
-To deploy the Worker again, upload `worker/visitor-country.js` as an ES module named `visitor-country` to a Cloudflare account and enable its workers.dev address. Its CORS header allows only the site's origin; change `SITE_ORIGIN` if the site moves. If PostHog fixes #48660, delete the Worker, `COUNTRY_URL`, `lookUpCountry` and the `$geoip_country_code` line in `visit-count.js`.
+To deploy the Worker again, upload `worker/visitor-country.js` as an ES module named `visitor-country` to a Cloudflare account and attach the custom domain `eu-dev-pay-geo.jakovjakovac.from.hr` to it. Its CORS header allows only the site's origin; change `SITE_ORIGIN` if the site moves. If PostHog fixes #48660, delete the Worker, `COUNTRY_URL`, `lookUpCountry` and the `$geoip_country_code` line in `visit-count.js`.
 
 ## Running locally
 
