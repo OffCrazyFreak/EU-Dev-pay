@@ -16,7 +16,7 @@ window.visitCount = (() => {
   const QUEUE_LIMIT = 20;
   // A Cloudflare Worker that answers with the visitor's country (two letters) and never the IP address; see worker/visitor-country.js.
   const COUNTRY_URL = "https://visitor-country.jj-trips.workers.dev/";
-  const COUNTRY_TIMEOUT_MS = 1500;
+  const COUNTRY_TIMEOUT_MS = 1000;
   const REFERRER_KEYS = ["$referrer", "$session_entry_referrer", "$initial_referrer"];
 
   const queue = [];
