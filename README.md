@@ -20,7 +20,7 @@ The figures were compiled on 2026-11-12 and are estimates, not offers. Junior pa
 
 The live site counts visits with PostHog (EU Cloud, project id 396518) in cookieless mode: nothing is stored in the browser, nobody is identified and there is no banner. Nothing is sent from localhost, from a file opened from disk, or from a browser with Global Privacy Control on. No proxy is set up, so ad blockers hide some visits.
 
-Counted: page views (one per view, the charts or `#method`), clicks, heatmaps, dead clicks, page leaves and web vitals (page speed). Every event carries `view` (`charts` or `method`); break down by it to compare the two, because the path is the same for both. Query strings and hashes other than `#method` are cut from addresses, referrers keep only the site, and `utm_` campaign tags are kept. Session replay, surveys, console logs and error capture are off.
+Counted: page views (one per view, the charts or `#method`), clicks, heatmaps, dead clicks, page leaves and web vitals (page speed). Every event carries `view` (`charts` or `method`); break down by it to compare the two, because the path is the same for both. Query strings and hashes other than `#method` are cut from addresses, referrers keep only the site, and `utm_` campaign tags are kept. Every event also carries the visitor's country in `$geoip_country_code`, which fills the Countries table and the world map in Web analytics. Session replay, surveys, console logs and error capture are off.
 
 | Event | Sent when | Properties |
 | --- | --- | --- |
@@ -33,6 +33,10 @@ Counted: page views (one per view, the charts or `#method`), clicks, heatmaps, d
 The project token and the pinned SDK version with its checksum are at the top of `visit-count.js`. To add an event, list it in the comment there, call `track(name, props)` in `app.js`, add a row above and run the build. To update posthog-js, change the version in the address and take the matching `array.js` checksum from `https://eu-assets.i.posthog.com/static/<version>/integrity.json`.
 
 The PostHog project needs "Cookieless tracking" set to stateless, or it drops every event.
+
+PostHog removes the visitor IP before it looks up a location in cookieless mode, so it can never add a country itself ([PostHog/posthog#48660](https://github.com/PostHog/posthog/issues/48660), GeoIP returns null for cookieless events). `visit-count.js` therefore asks the Cloudflare Worker in `worker/visitor-country.js` for the country before PostHog starts and adds it to each event. The Worker answers with a two-letter code (or `null`) and never returns or stores the IP address; Cloudflare's free plan allows 100,000 requests a day, and beyond that events simply carry no country. If the lookup fails or takes longer than 1.5 seconds, events are sent without a country. Time zone (`$timezone`) is a separate property and is not used as a country.
+
+To deploy the Worker again, upload `worker/visitor-country.js` as an ES module named `visitor-country` to a Cloudflare account and enable its workers.dev address. Its CORS header allows only the site's origin; change `SITE_ORIGIN` if the site moves. If PostHog fixes #48660, delete the Worker, `COUNTRY_URL`, `lookUpCountry` and the `$geoip_country_code` line in `visit-count.js`.
 
 ## Running locally
 

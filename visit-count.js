@@ -14,11 +14,15 @@ window.visitCount = (() => {
   const SDK_URL = "https://eu-assets.i.posthog.com/static/1.455.4/array.js";
   const SDK_HASH = "sha384-uD39aaReHUMVo/NQRsABt54T55SvOYesui3y7gvvX4terraNv2ydc4p1JKtTvxAK";
   const QUEUE_LIMIT = 20;
+  // A Cloudflare Worker that answers with the visitor's country (two letters) and never the IP address; see worker/visitor-country.js.
+  const COUNTRY_URL = "https://visitor-country.jj-trips.workers.dev/";
+  const COUNTRY_TIMEOUT_MS = 1500;
   const REFERRER_KEYS = ["$referrer", "$session_entry_referrer", "$initial_referrer"];
 
   const queue = [];
   let client = null;
   let currentView = null;
+  let country = null;
 
   // Only the live site counts: never localhost, a file opened from disk, or a browser sending Global Privacy Control.
   const allowed = () => location.protocol === "https:"
@@ -80,6 +84,8 @@ window.visitCount = (() => {
       properties.$elements_chain = properties.$elements_chain.replace(/(href="https?:\/\/[^"?#]*)[?#][^"]*"/g, '$1"');
     }
 
+    if (country) properties.$geoip_country_code = country;
+
     properties.view ||= String(properties.$current_url).endsWith("#method") ? "method" : "charts";
 
     // A queued page view can be sent after the address changed, so its address comes from its view.
@@ -89,6 +95,23 @@ window.visitCount = (() => {
 
     event.properties = properties;
     return event;
+  }
+
+  // PostHog cannot look up a country in cookieless mode (it removes the IP first), so every event carries the one found here. A slow or failed lookup only leaves the country out.
+  async function lookUpCountry() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), COUNTRY_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(COUNTRY_URL, { cache: "no-store", credentials: "omit", signal: controller.signal });
+      const body = await response.json();
+
+      return /^[A-Z]{2}$/.test(body.country) ? body.country : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function track(name, props) {
@@ -141,7 +164,10 @@ window.visitCount = (() => {
     script.src = SDK_URL;
     script.integrity = SDK_HASH;
     script.crossOrigin = "anonymous";
-    script.onload = start;
+    script.onload = async () => {
+      country = await lookUpCountry();
+      start();
+    };
     document.head.append(script);
   }
 
